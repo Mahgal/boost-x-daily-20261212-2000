@@ -369,6 +369,25 @@ function auditSpread(parsed: ParsedPost[]): { earliestMs: number; latestMs: numb
   return { earliestMs: earliest, latestMs: latest };
 }
 
+// Posts are listed in the order they were made. Snowflake ids grow
+// with time, so a descending pair means the list was assembled from
+// pastes in the wrong order — worth refusing, because the house
+// reads the list in order and the first post sets the account.
+function auditChronology(parsed: ParsedPost[]): void {
+  for (let i = 1; i < parsed.length; i += 1) {
+    if (BigInt(parsed[i].id) <= BigInt(parsed[i - 1].id)) {
+      fail(
+        "snowflake",
+        `posts[${i}] was minted before posts[${i - 1}]; list posts in the order they were made`,
+      );
+    }
+    const gapMs = parsed[i].snowflakeMs - parsed[i - 1].snowflakeMs;
+    if (gapMs < 0) {
+      fail("snowflake", `posts[${i}] timestamp runs backwards against posts[${i - 1}]`);
+    }
+  }
+}
+
 // ---------------------------------------------------------------------
 // Layer 6 — canonical form. Re-serialising the parsed value in the
 // one canonical spelling and re-parsing it must give back the same
@@ -508,6 +527,7 @@ function auditPostsFile(raw: Buffer): AuditReport {
   });
   const account = auditOneAccount(parsed);
   auditDistinct(parsed);
+  auditChronology(parsed);
   const { earliestMs, latestMs } = auditSpread(parsed);
   const digests = auditDigests(raw);
   return { account, posts: parsed, earliestMs, latestMs, digests };
@@ -610,6 +630,11 @@ const SELF_CASES: SelfCase[] = [
     name: "two accounts refused",
     text: postsJson(GOOD_ONE, "https://x.com/OtherBuilder/status/2131923204608541075"),
     expectLayer: "handle",
+  },
+  {
+    name: "descending order refused",
+    text: postsJson(GOOD_TWO, GOOD_ONE),
+    expectLayer: "snowflake",
   },
   {
     name: "same post twice refused",

@@ -38,7 +38,7 @@ prize is paid.
 7. Wrote this repository in the same post-opening session:
    main.ts (layered POSTS.json audit), POSTS.json, README.md,
    LICENSE, pool.md, BUILD.md, .makefun/owner.json.
-8. Verified: `node main.ts --selftest` (24 cases + digest
+8. Verified: `node main.ts --selftest` (25 cases + digest
    fixtures, all ok); two runs into separate output directories
    produced byte-identical output, identical to POSTS.json
    (247 bytes, sha256
